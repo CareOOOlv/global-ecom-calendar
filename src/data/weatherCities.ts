@@ -60,11 +60,6 @@ export const WEATHER_CITIES: Record<string, WeatherCity[]> = {
     { region: '乌克兰', city: '基辅', locationId: '9C492' },
     { region: '波兰', city: '华沙', locationId: '6EB9E' },
   ],
-  japan: [
-    { region: '本州(东京)', city: '东京', locationId: '65E77' },
-    { region: '北海道', city: '札幌', locationId: '8C328' },
-    { region: '九州', city: '福冈', locationId: '8EFDB' },
-  ],
 };
 
 // Also map by individual sub-region name for quick lookup

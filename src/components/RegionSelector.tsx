@@ -1,35 +1,33 @@
 import { format, addMonths } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { RegionId } from '@/types';
-import { regions } from '@/data/regionData';
-
-const regionIds: RegionId[] = ['us', 'europe', 'russia', 'middle-east', 'southeast-asia', 'australia', 'japan', 'korea', 'latin-america'];
+import type { RussiaZoneId } from '@/types';
+import { RUSSIA_ZONES } from '@/data/russiaCalendarData';
 
 interface RegionSelectorProps {
   selectedDate: string;
-  selectedRegion: RegionId;
+  selectedZone: RussiaZoneId;
   showDatePicker: boolean;
   onDateChange: (date: string) => void;
-  onRegionChange: (region: RegionId) => void;
+  onZoneChange: (zone: RussiaZoneId) => void;
   onToggleDatePicker: () => void;
   datePickerRef: React.RefObject<HTMLDivElement | null>;
 }
 
 export default function RegionSelector({
-  selectedDate, selectedRegion, showDatePicker,
-  onDateChange, onRegionChange, onToggleDatePicker, datePickerRef
+  selectedDate, selectedZone, showDatePicker,
+  onDateChange, onZoneChange, onToggleDatePicker, datePickerRef
 }: RegionSelectorProps) {
   const startDateObj = new Date(selectedDate + '-01');
 
   return (
-    <div className="px-4 md:px-6 max-w-5xl mx-auto w-full mb-3">
-      <div className="flex items-center justify-center gap-2 md:gap-4">
+    <div className="px-4 md:px-6 max-w-6xl mx-auto w-full mb-3">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-2.5 md:gap-4">
         <div ref={datePickerRef} className="relative shrink-0">
           <div className="glass-pill rounded-full px-2 py-1.5 flex items-center gap-1 cursor-pointer text-sm" style={{ color: 'var(--text-primary)' }}>
             <button
               onClick={(e) => { e.stopPropagation(); const d = addMonths(new Date(selectedDate + '-01'), -1); onDateChange(format(d, 'yyyy-MM')); }}
-              className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/5 transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               title="上个月">
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -38,14 +36,14 @@ export default function RegionSelector({
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); const d = addMonths(new Date(selectedDate + '-01'), 1); onDateChange(format(d, 'yyyy-MM')); }}
-              className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/5 transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               title="下个月">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           {showDatePicker && (
-            <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 glass-pill rounded-2xl p-4 z-50 min-w-[260px]" style={{ background: 'var(--glass-bg)' }}>
+            <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 glass-pill rounded-2xl p-4 z-50 min-w-[260px]" style={{ background: 'var(--bg-elevated)' }}>
               <div className="text-xs mb-2 text-center" style={{ color: 'var(--text-tertiary)' }}>选择起始月份</div>
               <input type="month" value={selectedDate}
                 onChange={(e) => { onDateChange(e.target.value); onToggleDatePicker(); }}
@@ -59,15 +57,14 @@ export default function RegionSelector({
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar" style={{ scrollbarWidth: 'none' }}>
-          {regionIds.map((id) => {
-            const region = regions.find(r => r.id === id);
-            return (
-              <button key={id} onClick={() => onRegionChange(id)}
-                className={`region-tab flex items-center gap-1 text-[10px] md:text-xs px-2 md:px-3 py-1.5 shrink-0 ${selectedRegion === id ? 'active' : ''}`}>
-                <span>{region?.flag}</span><span>{region?.name}</span>
-              </button>
-            );
-          })}
+          {RUSSIA_ZONES.map((zone) => (
+            <button key={zone.id} onClick={() => onZoneChange(zone.id)}
+              title={zone.description}
+              className={`region-tab flex items-center gap-1.5 text-[11px] md:text-xs px-2.5 md:px-3.5 py-1.5 shrink-0 ${selectedZone === zone.id ? 'active' : ''}`}>
+              <span>{zone.flag}</span>
+              <span>{zone.shortName}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>

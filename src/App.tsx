@@ -1,13 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { format, addMonths } from 'date-fns';
-import { regions, getRegionData } from '@/data/regionData';
-import type { RegionId, MonthlyData } from '@/types';
+import { RUSSIA_ZONES, getRussiaZoneMonthData } from '@/data/russiaCalendarData';
+import type { RussiaZoneId, MonthlyData, DetailDrawerItem } from '@/types';
 import NebulaBackground from '@/components/NebulaBackground';
 import Header from '@/components/Header';
 import RegionSelector from '@/components/RegionSelector';
 import ExchangeRateBar from '@/components/ExchangeRateBar';
+import MarketIntelligencePanel from '@/components/MarketIntelligencePanel';
 import MonthSection from '@/components/MonthSection';
 import NewsTicker from '@/components/NewsTicker';
+import DetailDrawer from '@/components/DetailDrawer';
+import LLMSettingsModal from '@/components/LLMSettingsModal';
+import PasscodeGate from '@/components/PasscodeGate';
 
 interface LoadedMonth {
   date: Date;
@@ -17,12 +21,15 @@ interface LoadedMonth {
 
 export default function App() {
   const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM'));
-  const [selectedRegion, setSelectedRegion] = useState<RegionId>('us');
+  const [selectedZone, setSelectedZone] = useState<RussiaZoneId>('all-russia');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
   const [loadedMonths, setLoadedMonths] = useState<LoadedMonth[]>([]);
+  const [detailItem, setDetailItem] = useState<DetailDrawerItem | null>(null);
+  const [showLLMSettings, setShowLLMSettings] = useState(false);
   const datePickerRef = useRef<HTMLDivElement>(null);
-  const currentRegion = regions.find(r => r.id === selectedRegion);
+
+  const currentZone = RUSSIA_ZONES.find(z => z.id === selectedZone) || RUSSIA_ZONES[0];
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -30,9 +37,9 @@ export default function App() {
     else document.documentElement.classList.remove('dark');
   }, [theme]);
 
-  const loadMonthData = useCallback((date: Date, regionId: RegionId, isStartMonth: boolean): LoadedMonth | null => {
+  const loadMonthData = useCallback((date: Date, zoneId: RussiaZoneId, isStartMonth: boolean): LoadedMonth | null => {
     const monthIdx = date.getMonth() + 1;
-    const data = getRegionData(regionId, monthIdx);
+    const data = getRussiaZoneMonthData(zoneId, monthIdx);
     if (!data) return null;
     return { date: new Date(date), data, isStartMonth };
   }, []);
@@ -42,11 +49,11 @@ export default function App() {
     const months: LoadedMonth[] = [];
     for (let i = 0; i < 6; i++) {
       const targetDate = addMonths(startDate, i);
-      const item = loadMonthData(targetDate, selectedRegion, i === 0);
+      const item = loadMonthData(targetDate, selectedZone, i === 0);
       if (item) months.push(item);
     }
     setLoadedMonths(months);
-  }, [selectedDate, selectedRegion, loadMonthData]);
+  }, [selectedDate, selectedZone, loadMonthData]);
 
   useEffect(() => { initializeData(); }, [initializeData]);
 
@@ -60,7 +67,16 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const startDateObj = new Date(selectedDate + '-01');
+  const startMonthNum = startDateObj.getMonth() + 1;
+  const startMonthLabel = format(startDateObj, 'yyyy年MM月');
+  const now = new Date();
+  const isFutureMonth =
+    startDateObj.getFullYear() > now.getFullYear() ||
+    (startDateObj.getFullYear() === now.getFullYear() && startDateObj.getMonth() > now.getMonth());
+
   return (
+    <PasscodeGate>
     <div className="relative min-h-screen">
       <NebulaBackground theme={theme} />
 
@@ -68,55 +84,79 @@ export default function App() {
         background: theme === 'light' ? 'rgba(240,242,245,0.85)' : 'transparent',
         backdropFilter: theme === 'light' ? 'blur(2px)' : 'none'
       }}>
-        <Header theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+        <Header
+          theme={theme}
+          onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onOpenLLMSettings={() => setShowLLMSettings(true)}
+        />
 
         <RegionSelector
           selectedDate={selectedDate}
-          selectedRegion={selectedRegion}
+          selectedZone={selectedZone}
           showDatePicker={showDatePicker}
           onDateChange={setSelectedDate}
-          onRegionChange={setSelectedRegion}
+          onZoneChange={setSelectedZone}
           onToggleDatePicker={() => setShowDatePicker(!showDatePicker)}
           datePickerRef={datePickerRef}
         />
 
-        {currentRegion && (
-          <div className="px-3 md:px-6 max-w-6xl mx-auto w-full mb-3 md:mb-4">
-            <div className="glass-card rounded-xl px-3 py-2.5 md:px-4 md:py-3">
-              <ExchangeRateBar region={currentRegion} />
-            </div>
+        <div className="px-3 md:px-6 max-w-6xl mx-auto w-full mb-3">
+          <div className="glass-card rounded-2xl px-3.5 py-3 md:px-5 md:py-3.5">
+            <ExchangeRateBar zone={currentZone} />
           </div>
-        )}
+        </div>
+
+        {/* Seerfar 对齐的市场数据洞察面板 */}
+        <div className="px-3 md:px-6 max-w-6xl mx-auto w-full mb-3">
+          <MarketIntelligencePanel
+            zoneId={selectedZone}
+            month={startMonthNum}
+            monthLabel={startMonthLabel}
+            isFutureMonth={isFutureMonth}
+          />
+        </div>
 
         {/* 跨境资讯滚动条 */}
-        <div className="px-3 md:px-6 max-w-6xl mx-auto w-full mb-3">
+        <div className="px-3 md:px-6 max-w-6xl mx-auto w-full mb-4">
           <NewsTicker />
         </div>
 
-        <div className="flex-1 px-6">
+        <div className="flex-1 px-4 md:px-6">
           <div className="max-w-7xl mx-auto">
-            {loadedMonths.length === 0 && (
-              <div className="text-center py-20"><p style={{ color: 'var(--text-tertiary)' }}>暂无该地区数据</p></div>
-            )}
             {loadedMonths.map((item) => (
               <MonthSection
-                key={`${selectedRegion}-${format(item.date, 'yyyy-MM')}`}
+                key={`${selectedZone}-${format(item.date, 'yyyy-MM')}`}
                 item={item}
-                regionName={currentRegion?.name || ''}
-                regionId={selectedRegion}
+                zoneName={currentZone.name}
+                zoneId={selectedZone}
                 theme={theme}
+                onSelectDetail={setDetailItem}
               />
             ))}
             {loadedMonths.length > 0 && (
-              <div className="py-6 text-center text-sm" style={{ color: 'var(--text-tertiary)' }}>已显示全部6个月内容</div>
+              <div className="py-6 text-center text-sm" style={{ color: 'var(--text-tertiary)' }}>
+                已显示未来 6 个月俄罗斯经营支持视图
+              </div>
             )}
           </div>
         </div>
 
         <footer className="py-4 text-center text-xs" style={{ color: 'var(--text-tertiary)' }}>
-          <p>全球电商日历 · 实时市场洞察</p>
+          <p>俄罗斯跨境电商经营支持日历 · Ozon / Wildberries 运营决策工具</p>
         </footer>
       </div>
+
+      <DetailDrawer
+        detail={detailItem}
+        onClose={() => setDetailItem(null)}
+        onOpenLLMSettings={() => setShowLLMSettings(true)}
+      />
+
+      <LLMSettingsModal
+        open={showLLMSettings}
+        onClose={() => setShowLLMSettings(false)}
+      />
     </div>
+    </PasscodeGate>
   );
 }

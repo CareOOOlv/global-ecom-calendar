@@ -43,7 +43,7 @@ export default function NewsTicker() {
     setLoading(true);
     try {
       const urls = [
-        '/news.json',
+        './news.json',
         'https://raw.githubusercontent.com/CareOOOlv/global-ecom-calendar/main/public/news.json',
       ];
       let data: NewsData | null = null;
