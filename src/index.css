@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,59 +6,65 @@
 
 @layer base {
   :root {
-    --background: 220 18% 8%;
-    --foreground: 220 20% 92%;
-    --card: 220 16% 11%;
-    --card-foreground: 220 20% 92%;
-    --border: 220 15% 22%;
-    --input: 220 15% 22%;
-    --radius: 0.5rem;
+    --background: 222 47% 7%;
+    --foreground: 215 28% 94%;
+    --card: 222 40% 11%;
+    --card-foreground: 215 28% 94%;
+    --border: 220 26% 20%;
+    --input: 220 26% 20%;
+    --radius: 0.75rem;
 
-    --bg-base: #0f1117;
-    --bg-elevated: #1a1d27;
-    --text-primary: #e8eaf0;
-    --text-secondary: rgba(200, 210, 230, 0.65);
-    --text-tertiary: rgba(160, 170, 195, 0.45);
-    --glass-bg: rgba(255, 255, 255, 0.04);
-    --glass-bg-hover: rgba(255, 255, 255, 0.08);
-    --glass-border: rgba(255, 255, 255, 0.09);
-    --glass-border-hover: rgba(255, 255, 255, 0.22);
-    --accent-red: #f05656;
-    --accent-green: #4ade80;
-    --accent-purple: #b8a0f0;
-    --accent-blue: #60a5fa;
-    --tag-bg: rgba(167, 139, 250, 0.15);
-    --tag-text: #A78BFA;
-    --tag-border: rgba(167, 139, 250, 0.25);
-    --scrollbar-thumb: rgba(255, 255, 255, 0.15);
+    /* Lotmi Brand Dark Palette (Deep Eurasian Navy + Electric Blue #005BFF + Magenta #F91155) */
+    --bg-base: #090e1a;
+    --bg-elevated: #111827;
+    --text-primary: #f1f5f9;
+    --text-secondary: rgba(203, 213, 225, 0.78);
+    --text-tertiary: rgba(148, 163, 184, 0.62);
+    --glass-bg: rgba(17, 24, 39, 0.72);
+    --glass-bg-hover: rgba(30, 41, 59, 0.85);
+    --glass-border: rgba(59, 130, 246, 0.18);
+    --glass-border-hover: rgba(59, 130, 246, 0.42);
+    --lotmi-blue: #005bff;
+    --lotmi-magenta: #f91155;
+    --accent-red: #f91155;
+    --accent-green: #10b981;
+    --accent-purple: #3b82f6;
+    --accent-blue: #38bdf8;
+    --tag-bg: rgba(0, 91, 255, 0.16);
+    --tag-text: #60a5fa;
+    --tag-border: rgba(0, 91, 255, 0.32);
+    --scrollbar-thumb: rgba(148, 163, 184, 0.25);
   }
 
   [data-theme="light"] {
-    --background: 0 0% 96%;
-    --foreground: 220 15% 15%;
+    --background: 220 33% 97%;
+    --foreground: 222 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 220 15% 15%;
-    --border: 220 13% 85%;
-    --input: 220 13% 85%;
-    --radius: 0.5rem;
+    --card-foreground: 222 47% 11%;
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
+    --radius: 0.75rem;
 
-    --bg-base: #f0f2f5;
+    /* Lotmi Brand Light Palette (Crisp Cloud Slate + Electric Blue #005BFF + Magenta #F91155) */
+    --bg-base: #f4f7fc;
     --bg-elevated: #ffffff;
-    --text-primary: #1a1a2e;
-    --text-secondary: rgba(26, 26, 46, 0.65);
-    --text-tertiary: rgba(26, 26, 46, 0.4);
-    --glass-bg: rgba(255, 255, 255, 0.6);
-    --glass-bg-hover: rgba(255, 255, 255, 0.8);
-    --glass-border: rgba(0, 0, 0, 0.06);
-    --glass-border-hover: rgba(0, 0, 0, 0.12);
-    --accent-red: #DC2626;
-    --accent-green: #16a34a;
-    --accent-purple: #7C3AED;
-    --accent-blue: #2563eb;
-    --tag-bg: rgba(124, 58, 237, 0.1);
-    --tag-text: #7C3AED;
-    --tag-border: rgba(124, 58, 237, 0.2);
-    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-tertiary: #64748b;
+    --glass-bg: rgba(255, 255, 255, 0.92);
+    --glass-bg-hover: #ffffff;
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --glass-border-hover: rgba(0, 91, 255, 0.28);
+    --lotmi-blue: #005bff;
+    --lotmi-magenta: #f91155;
+    --accent-red: #f91155;
+    --accent-green: #00a859;
+    --accent-purple: #005bff;
+    --accent-blue: #005bff;
+    --tag-bg: rgba(0, 91, 255, 0.08);
+    --tag-text: #005bff;
+    --tag-border: rgba(0, 91, 255, 0.2);
+    --scrollbar-thumb: rgba(15, 23, 42, 0.16);
   }
 }
 
@@ -70,36 +76,37 @@
     color: var(--text-primary);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.4s ease, color 0.4s ease;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
 }
 
 @layer components {
   .glass-card {
     background: var(--glass-bg);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
     border: 1px solid var(--glass-border);
-    transition: border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
   }
   .glass-card:hover {
     border-color: var(--glass-border-hover);
     background: var(--glass-bg-hover);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 10px 28px rgba(0, 91, 255, 0.07);
   }
   .glass-pill {
     background: var(--glass-bg);
     backdrop-filter: blur(12px) saturate(150%);
     -webkit-backdrop-filter: blur(12px) saturate(150%);
     border: 1px solid var(--glass-border);
-    transition: all 0.3s ease;
+    transition: all 0.25s ease;
   }
   .glass-pill:hover {
-    border-color: var(--accent-red);
+    border-color: var(--lotmi-blue);
     background: var(--glass-bg-hover);
   }
   .region-tab {
-    @apply px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 cursor-pointer whitespace-nowrap select-none;
+    @apply px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer whitespace-nowrap select-none;
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     color: var(--text-secondary);
@@ -107,30 +114,22 @@
   .region-tab:hover {
     background: var(--glass-bg-hover);
     color: var(--text-primary);
-    border-color: var(--glass-border-hover);
+    border-color: var(--lotmi-blue);
   }
   .region-tab.active {
-    background: rgba(239, 68, 68, 0.15);
-    border-color: var(--accent-red);
-    color: var(--accent-red);
+    background: var(--lotmi-blue);
+    border-color: var(--lotmi-blue);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 91, 255, 0.28);
   }
-  [data-theme="light"] .region-tab.active {
-    background: rgba(220, 38, 38, 0.1);
-    border-color: var(--accent-red);
-    color: var(--accent-red);
+  .lotmi-gradient-badge {
+    background: linear-gradient(135deg, #005bff 0%, #f91155 100%);
   }
-  .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+  .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
   .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
   .custom-scrollbar::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 4px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-purple);
+    border-radius: 9999px;
   }
   .no-scrollbar::-webkit-scrollbar { display: none; }
-  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
-
-  .news-ticker-item:hover { color: var(--accent-purple) !important; }
-  .news-ticker-container:hover { border-color: var(--glass-border-hover) !important; }
 }

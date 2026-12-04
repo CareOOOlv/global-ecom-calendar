@@ -1,4 +1,4 @@
-# 俄罗斯跨境电商经营支持日历 — 改造说明文档
+# Lotmi 欧亚十国跨境经营支持日历 — 改造说明文档
 
 ## 一、项目位置与访问口令
 - **独立子工作区路径**：`d:\workbuddy storage\ozon智能化\russia-ecom-calendar`
@@ -7,64 +7,42 @@
 
 ---
 
-## 二、核心改造内容总览
+## 二、核心升级内容（Lotmi 品牌焕新 + 欧亚十国 + 推荐类目专属热榜）
 
-### 1. 聚焦俄罗斯全境与 6 大联邦区视角
-- 将原全球 9 大区切换重构为俄罗斯 6 大运营视角：**全俄综合、莫斯科与中央区、圣彼得堡与西北、乌拉尔与西伯利亚、远东地区、南部与北高加索**。
-- 顶部联动展示卢布实时汇率（`RUB ⇄ CNY`）、对应联邦区头程参考时效，以及主次分明的平台徽标（**主营**：`Ozon`、`Wildberries`；**补充**：`Yandex Market`、`AliExpress RU`、`Avito`）。
+### 1. Ozon 跨境更名 Lotmi：视觉色彩与品牌体系重构
+- 依据 Ozon / Lotmi 官方视觉基因重构全站色彩系统（[src/index.css](src/index.css)）：
+  - 主品牌色：**Lotmi Electric Blue `#005BFF`**
+  - 副强调色：**Lotmi Magenta `#F91155`**
+  - 正向/增长色：**Emerald `#00A859`**
+  - 浅色模式采用高净度云灰白底 `#F4F7FC` + 立体白卡；深色模式采用欧亚科技深海蓝 `#090E1A`。
+- 头部与门禁页升级为 **Lotmi 欧亚十国跨境经营支持日历**，主次平台分层：**主营** `Lotmi (原Ozon跨境)`、`Wildberries`；**补充** `Yandex Market`、`Kaspi / Uzum`、`AliExpress CIS`。
 
-### 2. Seerfar 对齐的市场数据与热搜榜单（支持未来月份自动切换「预测」）
-- 调研 `www.seerfar.cn` 平台后，在 `MarketIntelligencePayload` 中对齐了 Seerfar 的核心字段（中位数价格 `₽`、跨境商品份额 `%`、退货取消率 `%`、季节性标签、市场空间、转化率 `%`）。
-- 每月内置 **14 个热卖品类/类目** 与 **18 个俄语热搜词**（中俄双语对照），支持按平台（`全部 / Ozon / Wildberries`）过滤、关键词搜索及一键复制全部词。
-- 当起始月份切换至**未来月份**（如 `2027年02月`）时，面板与榜单标题自动切换为「**市场趋势预测与热搜预判** / **热卖品类/类目预测榜** / **俄语热搜预测榜**」。
-- **预留中转接口**：配置环境变量 `VITE_MARKET_API_BASE` 后，前端会自动请求 `${VITE_MARKET_API_BASE}/market-intelligence?zone=...&month=...` 切换为实时数据。
+### 2. 扩展至 Lotmi 欧亚十国直发体系（多币种 + 多数据源 + 特色节庆）
+- 顶部导航支持 **十国总览** + 完整欧亚十国一键切换：
+  - 🇷🇺 俄罗斯 (`RUB`) · 🇰🇿 哈萨克斯坦 (`KZT`) · 🇧🇾 白俄罗斯 (`BYN`) · 🇺🇿 乌兹别克斯坦 (`UZS`) · 🇦🇿 阿塞拜疆 (`AZN`) · 🇦🇲 亚美尼亚 (`AMD`) · 🇬🇪 格鲁吉亚 (`GEL`) · 🇰🇬 吉尔吉斯斯坦 (`KGS`) · 🇲🇳 蒙古 (`MNT`) · 🇹🇲 土库曼斯坦 (`TMT`)
+- 切换国家自动联动：当地实时汇率、**Lotmi 官方 GLS 跨境直发时效与国内口岸路径**、国家专属传统节庆（如哈/乌/阿/吉 3 月**纳吾肉孜节 Наурыз/Novruz**、蒙古 2 月**白月节**与 7 月**那达慕**等）。
+- **多数据源架构**：由于 Seerfar 主要覆盖俄区，新版本按国家自动标注多数据源组合（`Seerfar` + `Yandex Wordstat` + `Google Trends` + `Lotmi GLS`），便于后续多源中转接口路由。
 
-### 3. 节点下钻决策台：示意图 + 3 套标题公式 + 14+ 俄语 SEO 词库
-- 点击任意**节日与文化节点、市场活动、平台大促、热销/选品条目**，弹出居中 3 标签页决策台：
-  1. **视觉符号 & 选品矩阵**：内置矢量示意图与主图配色板（覆盖母亲节勿忘我、新年严寒老人与冷杉、2.23 男士节勋章、3.8 含羞草与郁金香、谢肉节太阳薄饼、复活节彩蛋、9.1 书包等），并自动关联当月 4 个热卖类目数据卡片。
-  2. **俄语 SEO 词库 & 标题公式**：程序化生成 **3 套中俄对照 Ozon/WB 标题公式**（主推爆款/礼赠溢价/长尾精准）及 **14 条左右去重后的中俄双语 SEO 词**，支持单条与一键全部复制。
-  3. **备货时间轴 & 执行清单**：针对提前 2–3 个月的选品节点展示 **3 阶段时间轴**（当月 1 个月开发期 → 次月头程发运 → 2–3 个月后爆发），并提供可勾选、自动本地保存的运营 Checklist。
+### 3. 推荐类目与热榜深度联动（专属细分品类榜 + 专属热搜词榜）
+- 新增 [src/data/categoryRankingsEngine.ts](src/data/categoryRankingsEngine.ts)，彻底打通「月度推荐品类 / 提前 2–3 个月选品建议」与「细分榜单/热搜词」的联动：
+  - 点击任意**当下热销**或**选品开发建议 (提前2–3月)**条目，默认首屏直达 **Tab 1「推荐类目专属榜」**（未来选品自动切换为目标爆发月份 `M+2`/`M+3` 的**专属预测榜**）。
+  - 同屏并列展示：**6 个细分推荐品类榜**（含中俄双语、中位价、跨境份额、退货率、选品建议） + **10 个专属中俄双语热搜词榜**（点击单条或一键复制全部）。
+  - 支持在弹窗内一键切换对比 **「推荐类目专属榜」 vs 「目标月通用大盘榜」**。
 
-### 4. 程序化首选 + 可选 LLM 标准化增强引擎
-- 默认全功能由本地程序化引擎与知识库驱动（零成本）。
-- 右上角提供 **`AI 配置`** 按钮，可选配置任意 OpenAI 兼容接口（仅保存在本地 `localStorage`），并通过固定 4 段 JSON Schema 约束输出，确保不同模型生成结构稳定一致的中俄双语方案。
-
-### 5. 访问口令门禁 & 线上小瑕疵修复
-- 新增 `PasscodeGate` 口令验证页（口令：`XZG20260506`）。
-- 修复 `NewsTicker.tsx` 在 GitHub Pages 子路径下请求 `/news.json` 404 的问题（改为 `./news.json`），并清理 `weatherCities.ts` 重复键。
+### 4. 其余核心能力保留与增强
+- **未来月份自动切换「预测」标签**：起始月份调至未来时，大盘与榜单标题自动加上「预测」。
+- **视觉示意图 + 配色板 + 3 套双语标题公式 + 可勾选 Checklist + 可选 LLM 标准化扩写**。
 
 ---
 
-## 三、文件变更清单
-
-### 新增文件
-| 文件路径 | 说明 |
-| :--- | :--- |
-| `src/components/PasscodeGate.tsx` | 访问口令门禁组件（密码：`XZG20260506`） |
-| `src/components/MarketIntelligencePanel.tsx` | 市场数据与热搜榜单面板（含平台筛选、搜索、复制、未来月份「预测」标签） |
-| `src/components/DetailDrawer.tsx` | 3 标签页节点决策弹窗（视觉符号、双语 SEO 词库与公式、时间轴与 Checklist） |
-| `src/components/VisualReferenceCard.tsx` | 俄罗斯文化符号与品类矢量示意图 + 配色板组件 |
-| `src/components/LLMSettingsModal.tsx` | 可选 LLM 接口配置弹窗 |
-| `src/data/russiaCalendarData.ts` | 俄罗斯 6 大联邦区与主次平台元数据及按区过滤逻辑 |
-| `src/data/russiaMonths1to6.ts` | 1–6 月俄罗斯气候、物流窗口、节庆、大促与选品知识库 |
-| `src/data/russiaMonths7to12.ts` | 7–12 月俄罗斯气候、物流窗口、节庆、大促与选品知识库 |
-| `src/data/seasonalMarketData.ts` | 1–12 月 14 个热卖类目 + 18 个俄语热搜词数据池 |
-| `src/types/marketData.ts` | 对齐 Seerfar 指标的外部数据中转接口类型定义 |
-| `src/services/marketDataService.ts` | 市场数据服务（支持内置引擎与 `VITE_MARKET_API_BASE` 自动切换） |
-| `src/services/llmEnrichService.ts` | 锁定 JSON Schema 的可选 LLM 标准化扩写服务 |
-| `src/vite-env.d.ts` | Vite 环境变量类型声明 |
-| `CHANGELOG_RUSSIA_UPGRADE.md` | 本升级说明文档 |
-
-### 修改与移除文件
-| 文件路径 | 变更类型 | 说明 |
-| :--- | :--- | :--- |
-| `index.html` | 修改 | 更新页面标题为「俄罗斯跨境电商经营支持日历」 |
-| `src/App.tsx` | 修改 | 接入 `PasscodeGate`、联邦区状态、`MarketIntelligencePanel`、决策弹窗与 `AI 配置` 弹窗 |
-| `src/types/index.ts` | 修改 | 重构为俄区专属类型（`RussiaZoneId`、`KeywordRef`、文化元素、2–3 个月偏移等） |
-| `src/components/Header.tsx` | 修改 | 更新俄区标题副标题并新增 `AI 配置` 入口 |
-| `src/components/RegionSelector.tsx` | 修改 | 替换为俄罗斯 6 大联邦区切换标签 |
-| `src/components/ExchangeRateBar.tsx` | 修改 | 聚焦卢布汇率、联邦区头程天数及主次平台分层展示 |
-| `src/components/MonthSection.tsx` | 修改 | 升级 5 张月度卡片（气候物流窗口、可点击节庆/大促、2–3 月选品窗口标识） |
-| `src/components/NewsTicker.tsx` | 修改 | 修复 `./news.json` 相对路径问题 |
-| `src/data/weatherCities.ts` | 修改 | 移除重复的 `japan` 键 |
-| `src/data/regionData.ts` | 删除 | 移除原全球 9 大区静态数据文件 |
+## 三、主要文件清单
+- **核心新增/重构**：
+  - `src/data/lotmiCountriesData.ts`（欧亚十国档案、货币、GLS 时效、特色节庆）
+  - `src/data/categoryRankingsEngine.ts`（推荐类目专属细分品类榜与专属热搜词榜引擎）
+  - `src/data/seasonalMarketData.ts`（1–12 月 14 类目 + 18 俄语热搜词大盘池）
+  - `src/components/MarketIntelligencePanel.tsx`（多源大盘热榜与预测面板）
+  - `src/components/DetailDrawer.tsx`（4 标签页决策台：专属热榜 / 视觉符号 / SEO 词库公式 / 时间轴清单）
+  - `src/components/VisualReferenceCard.tsx`（俄/欧亚文化符号矢量示意图与配色板）
+  - `src/components/PasscodeGate.tsx`（访问口令门禁：`XZG20260506`）
+  - `src/components/LLMSettingsModal.tsx` & `src/services/llmEnrichService.ts`（可选 LLM 标准化扩写）
+  - `src/services/marketDataService.ts` & `src/types/marketData.ts`（多源中转接口标准）

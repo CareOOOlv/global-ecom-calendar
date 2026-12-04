@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   X, Tag, Sparkles, Search, Copy, Check, Lightbulb,
-  CalendarClock, Truck, Megaphone, CheckSquare, Square, Cpu, AlertTriangle, BarChart3,
+  CalendarClock, Truck, Megaphone, CheckSquare, Square, Cpu, AlertTriangle, BarChart3, Flame,
 } from 'lucide-react';
-import type { DetailDrawerItem, KeywordRef } from '@/types';
+import type { DetailDrawerItem, KeywordRef, LotmiCountryId } from '@/types';
 import VisualReferenceCard from '@/components/VisualReferenceCard';
-import { getSeasonalTrendsAndKeywords } from '@/data/seasonalMarketData';
+import { getLinkedRecommendationRankings } from '@/data/categoryRankingsEngine';
 import {
   enrichNodeWithLLM,
   loadLLMConfig,
@@ -14,11 +14,12 @@ import {
 
 interface DetailDrawerProps {
   detail: DetailDrawerItem | null;
+  countryId: LotmiCountryId;
   onClose: () => void;
   onOpenLLMSettings: () => void;
 }
 
-type InspectorTab = 'overview' | 'seo' | 'timeline';
+type InspectorTab = 'niche_rank' | 'overview' | 'seo' | 'timeline';
 
 function getTitle(detail: DetailDrawerItem): string {
   return detail.kind === 'promo'
@@ -29,7 +30,7 @@ function getTitle(detail: DetailDrawerItem): string {
 function getSummaryText(detail: DetailDrawerItem): string {
   switch (detail.kind) {
     case 'holiday':
-      return detail.item.summary || `${detail.monthName}俄罗斯重点节庆节点`;
+      return detail.item.summary || `${detail.monthName}欧亚重点节庆节点`;
     case 'activity':
       return detail.item.description;
     case 'promo':
@@ -39,8 +40,9 @@ function getSummaryText(detail: DetailDrawerItem): string {
   }
 }
 
-export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: DetailDrawerProps) {
-  const [activeTab, setActiveTab] = useState<InspectorTab>('overview');
+export default function DetailDrawer({ detail, countryId, onClose, onOpenLLMSettings }: DetailDrawerProps) {
+  const [activeTab, setActiveTab] = useState<InspectorTab>('niche_rank');
+  const [rankScope, setRankScope] = useState<'niche' | 'general'>('niche');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const [aiResult, setAiResult] = useState<StandardizedNodeEnrichment | null>(null);
@@ -49,10 +51,12 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
 
   useEffect(() => {
     if (!detail) return;
-    setActiveTab('overview');
+    // 点击热销品类/未来选品建议时默认首屏进入「推荐类目专属榜」，节日节点默认「视觉符号 & 文化」
+    setActiveTab(detail.kind === 'procurement' ? 'niche_rank' : 'overview');
+    setRankScope('niche');
     setAiResult(null);
     setAiError(null);
-    const key = `checklist_${detail.month}_${getTitle(detail)}`;
+    const key = `checklist_${countryId}_${detail.month}_${getTitle(detail)}`;
     try {
       const saved = localStorage.getItem(key);
       setCheckedSteps(saved ? JSON.parse(saved) : {});
@@ -64,14 +68,14 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [detail, onClose]);
+  }, [detail, countryId, onClose]);
 
-  const monthMarket = useMemo(() => {
-    if (!detail) return { trends: [], keywords: [] };
-    return getSeasonalTrendsAndKeywords(detail.month);
-  }, [detail]);
+  const linkedRankings = useMemo(() => {
+    if (!detail) return null;
+    return getLinkedRecommendationRankings(detail, countryId);
+  }, [detail, countryId]);
 
-  if (!detail) return null;
+  if (!detail || !linkedRankings) return null;
 
   const title = getTitle(detail);
   const summary = getSummaryText(detail);
@@ -87,7 +91,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
     const next = { ...checkedSteps, [id]: !checkedSteps[id] };
     setCheckedSteps(next);
     try {
-      localStorage.setItem(`checklist_${detail.month}_${title}`, JSON.stringify(next));
+      localStorage.setItem(`checklist_${countryId}_${detail.month}_${title}`, JSON.stringify(next));
     } catch { /* ignore */ }
   };
 
@@ -124,7 +128,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
       ? detail.item.culturalElements || []
       : [];
 
-  // 程序化扩充：合并节点核心词 + 俄语长尾修饰词 + 当月同频热搜词（12-16个）
+  // 合并「节点核心词 + 推荐类目专属热搜词 + 俄语长尾修饰词」形成 14-18 个精准 SEO 词
   const expandedKeywords: KeywordRef[] = [];
   const seenRu = new Set<string>();
   const pushKw = (kw: KeywordRef) => {
@@ -136,35 +140,26 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
   };
 
   baseKeywords.forEach(pushKw);
-  if (baseKeywords[0]) {
+  linkedRankings.recommendedKeywords.forEach((rk) => {
     pushKw({
-      ru: `${baseKeywords[0].ru} подарочный набор`,
-      cn: `${baseKeywords[0].cn} 礼盒装`,
-      intent: '送礼',
+      ru: rk.keywordRu,
+      cn: rk.keywordCn,
+      intent: '热搜',
+      source: rk.source,
+      monthlySearchVolume: rk.monthlySearchVolume,
+      trendPct: rk.trendPct,
     });
-    pushKw({
-      ru: `${baseKeywords[0].ru} недорого с доставкой`,
-      cn: `${baseKeywords[0].cn} 高性价比包邮款`,
-      intent: '长尾',
-    });
-  }
-  if (baseKeywords[1]) {
-    pushKw({
-      ru: `${baseKeywords[1].ru} для дома и семьи`,
-      cn: `${baseKeywords[1].cn} 家用款`,
-      intent: '长尾',
-    });
-  }
-  monthMarket.keywords.slice(0, 10).forEach((mk) => {
-    pushKw({ ru: mk.keywordRu, cn: mk.keywordCn, intent: '热搜' });
   });
+  if (baseKeywords[0]) {
+    pushKw({ ru: `${baseKeywords[0].ru} подарочный набор`, cn: `${baseKeywords[0].cn} 礼盒装`, intent: '送礼' });
+    pushKw({ ru: `${baseKeywords[0].ru} с доставкой`, cn: `${baseKeywords[0].cn} 跨境直发款`, intent: '长尾' });
+  }
   if (aiResult) {
     aiResult.seoTitleTemplate.extraKeywords.forEach((k) => {
       pushKw({ ru: k.ru, cn: k.cn, intent: k.intent as KeywordRef['intent'] });
     });
   }
 
-  // 3套中俄对照标题公式
   const primaryKw = expandedKeywords[0];
   const secondaryKw = expandedKeywords[1] || expandedKeywords[0];
   const titleFormulas = aiResult
@@ -177,12 +172,12 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
       ]
     : [
         {
-          label: '主推爆款公式（高搜词前置）',
+          label: 'Lotmi / WB 主推爆款公式（高搜词前置）',
           ru: primaryKw
-            ? `${primaryKw.ru} — премиум качество, хит продаж на Ozon и Wildberries`
+            ? `${primaryKw.ru} — премиум качество, хит продаж на Lotmi и Wildberries`
             : `${title} — популярный товар, быстрая доставка`,
           cn: primaryKw
-            ? `【核心词】${primaryKw.cn} — 精选高品质，Ozon/WB 热卖爆款`
+            ? `【核心词】${primaryKw.cn} — 精选高品质，Lotmi / WB 热卖爆款`
             : `【核心词】${title}热销款 — 快速配送`,
         },
         {
@@ -207,16 +202,16 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
 
   const defaultChecklist = detail.kind === 'procurement' && detail.isFuture
     ? [
-        { id: 'c1', text: `【${detail.month}月全月】完成 Seerfar 竞品价格带核对与工厂打样下单` },
-        { id: 'c2', text: `【${detail.month}月末】核对俄规插头(Type C/F)、俄语说明书与包装礼盒` },
-        { id: 'c3', text: `【${nextMonth}月】安排中俄头程物流（铁运/卡航）发往莫斯科/叶卡捷琳堡 FBO 仓` },
-        { id: 'c4', text: `【上架前】部署俄语 SEO 标题词库与 Ozon/WB 站内关键词广告` },
+        { id: 'c1', text: `【${detail.month}月全月】结合专属细分榜核对目标国价格带，完成工厂打样下单` },
+        { id: 'c2', text: `【${detail.month}月末】核对欧规插头(Type C/F)、俄语说明书与防摔礼盒包装` },
+        { id: 'c3', text: `【${nextMonth}月】通过 Lotmi GLS 跨境直发测款，爆品同步发大货至区域仓` },
+        { id: 'c4', text: `【上架前】埋入专属俄语热搜词与 3 套标题公式，开启站内广告` },
       ]
     : [
-        { id: 'c1', text: '核对 FBO/FBS 现货库存，确保大促或节前 7–10 天不断货' },
-        { id: 'c2', text: '主图植入对应俄语节日/场景卖点与本地化配色（避免文化禁忌）' },
-        { id: 'c3', text: '将俄语热搜词埋入商品标题前 60 字符与搜索属性栏' },
-        { id: 'c4', text: '检查活动折扣门槛与毛利率，避免大促亏本冲量' },
+        { id: 'c1', text: '核对 Lotmi GLS 直发库存与本地仓现货，确保节前 7–10 天不断货' },
+        { id: 'c2', text: '主图植入目标国文化符号与高对比配色（避开宗教/政治禁忌）' },
+        { id: 'c3', text: '将专属热搜词埋入商品标题前 60 字符与搜索属性栏' },
+        { id: 'c4', text: '检查十国多币种定价与退货率风控，守住毛利底线' },
       ];
 
   const checklistItems = aiResult
@@ -225,38 +220,39 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
 
   const visualQueryText = `${title} ${culturalElements.join(' ')} ${baseCategories.join(' ')}`;
 
+  const activeCategoryList =
+    rankScope === 'niche' ? linkedRankings.recommendedCategories : linkedRankings.generalCategories;
+  const activeKeywordList =
+    rankScope === 'niche' ? linkedRankings.recommendedKeywords : linkedRankings.generalKeywords;
+
+  const forecastSuffix = linkedRankings.isForecast ? '预测' : '';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6">
       <div className="fixed inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative z-10 w-full max-w-3xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+        className="relative z-10 w-full max-w-4xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--glass-border)' }}
       >
         {/* Top Header */}
         <div className="px-5 py-4 border-b flex items-start justify-between gap-3 shrink-0" style={{ borderColor: 'var(--glass-border)' }}>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                style={{ background: 'var(--tag-bg)', color: 'var(--tag-text)' }}>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white"
+                style={{ background: 'var(--lotmi-blue)' }}>
                 {detail.monthName} · {
                   detail.kind === 'holiday' ? '节日与文化节点' :
                   detail.kind === 'activity' ? '市场消费活动' :
                   detail.kind === 'promo' ? '平台大促节奏' :
-                  detail.isFuture ? '选品开发预判 (提前2–3月)' : '当下热销品类'
+                  detail.isFuture ? `选品开发预判 (瞄准 ${linkedRankings.targetMonth}月爆发)` : '当下热销品类'
                 }
               </span>
-              {detail.kind === 'holiday' && (
-                <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
-                  {detail.item.date} {detail.item.ruName ? `· ${detail.item.ruName}` : ''}
-                </span>
-              )}
-              {detail.kind === 'promo' && (
-                <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
-                  {detail.item.date} · {detail.item.tier === 'primary' ? '主营主力平台' : '补充渠道'}
-                </span>
-              )}
+              <span className="text-[10px] px-2 py-0.5 rounded-full border font-medium"
+                style={{ background: 'var(--tag-bg)', color: 'var(--tag-text)', borderColor: 'var(--tag-border)' }}>
+                数据源：{linkedRankings.dataSources.join(' · ')}
+              </span>
             </div>
-            <h3 className="text-lg md:text-xl font-bold leading-snug" style={{ color: 'var(--text-primary)' }}>
+            <h3 className="text-lg md:text-xl font-extrabold leading-snug" style={{ color: 'var(--text-primary)' }}>
               {title}
             </h3>
           </div>
@@ -265,8 +261,8 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
             <button
               onClick={handleRunAI}
               disabled={aiLoading}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-              style={{ borderColor: 'var(--tag-border)', color: 'var(--tag-text)', background: 'var(--tag-bg)' }}
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-colors hover:bg-[#005BFF]/10"
+              style={{ borderColor: 'var(--tag-border)', color: 'var(--lotmi-blue)', background: 'var(--tag-bg)' }}
               title="使用已配置的 LLM 按固定 Schema 生成深度中俄双语方案"
             >
               <Cpu className="w-3.5 h-3.5" />
@@ -283,11 +279,12 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="px-5 pt-2.5 border-b flex items-center gap-2 shrink-0 overflow-x-auto" style={{ borderColor: 'var(--glass-border)' }}>
+        {/* 4 Navigation Tabs */}
+        <div className="px-5 pt-2 border-b flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar" style={{ borderColor: 'var(--glass-border)' }}>
           {[
-            { id: 'overview', label: '视觉符号 & 选品矩阵' },
-            { id: 'seo', label: `俄语 SEO 词库 (${expandedKeywords.length}) & 标题公式` },
+            { id: 'niche_rank', label: `推荐类目专属${forecastSuffix}榜 (${linkedRankings.recommendedCategories.length}类/${linkedRankings.recommendedKeywords.length}词)` },
+            { id: 'overview', label: '视觉符号 & 文化避坑' },
+            { id: 'seo', label: `SEO 词库 (${expandedKeywords.length}) & 标题公式` },
             { id: 'timeline', label: '备货时间轴 & 执行清单' },
           ].map((tab) => (
             <button
@@ -295,7 +292,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
               onClick={() => setActiveTab(tab.id as InspectorTab)}
               className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
                 activeTab === tab.id
-                  ? 'border-purple-600 text-purple-600 dark:text-purple-400 dark:border-purple-400'
+                  ? 'border-[#005BFF] text-[#005BFF] dark:text-blue-400 dark:border-blue-400'
                   : 'border-transparent hover:opacity-80'
               }`}
               style={activeTab !== tab.id ? { color: 'var(--text-tertiary)' } : undefined}
@@ -308,12 +305,138 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
         {/* Scrollable Content */}
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
           {aiError && (
-            <div className="p-3 rounded-xl border text-xs flex items-center gap-2 bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400">
+            <div className="p-3 rounded-xl border text-xs flex items-center gap-2 bg-[#F91155]/10 border-[#F91155]/25 text-[#F91155]">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{aiError}</span>
             </div>
           )}
 
+          {/* TAB 1: 推荐类目专属品类榜 & 热搜词榜（可一键切换通用大盘榜对比） */}
+          {activeTab === 'niche_rank' && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border"
+                style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                    <Flame className="w-4 h-4 shrink-0" style={{ color: 'var(--lotmi-magenta)' }} />
+                    <span>关联类目簇：{linkedRankings.clusterName}</span>
+                  </div>
+                  <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                    {linkedRankings.isForecast
+                      ? `已自动对齐目标爆发月份（${linkedRankings.targetMonth}月）的细分品类预测榜与精准热搜预测词`
+                      : `已深度匹配当前推荐节点的细分热卖品类榜与精准俄语热搜词`}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 p-1 rounded-xl border shrink-0" style={{ borderColor: 'var(--glass-border)', background: 'var(--bg-base)' }}>
+                  <button
+                    onClick={() => setRankScope('niche')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                      rankScope === 'niche' ? 'bg-[#005BFF] text-white shadow-sm' : ''
+                    }`}
+                    style={rankScope !== 'niche' ? { color: 'var(--text-secondary)' } : undefined}
+                  >
+                    推荐类目专属{forecastSuffix}榜
+                  </button>
+                  <button
+                    onClick={() => setRankScope('general')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                      rankScope === 'general' ? 'bg-[#005BFF] text-white shadow-sm' : ''
+                    }`}
+                    style={rankScope !== 'general' ? { color: 'var(--text-secondary)' } : undefined}
+                  >
+                    {linkedRankings.targetMonth}月通用大盘{forecastSuffix}榜
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* 左侧：细分品类榜单 */}
+                <div className="rounded-xl p-3.5 border space-y-2.5" style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
+                  <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                    <span className="flex items-center gap-1.5">
+                      <BarChart3 className="w-4 h-4" style={{ color: 'var(--lotmi-blue)' }} />
+                      {rankScope === 'niche' ? `推荐细分品类${forecastSuffix}榜` : `${linkedRankings.targetMonth}月通用类目${forecastSuffix}榜`} ({activeCategoryList.length})
+                    </span>
+                    <span className="text-[10px] font-normal" style={{ color: 'var(--text-tertiary)' }}>中位价 · 跨境 · 退货</span>
+                  </div>
+                  <div className="space-y-2 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+                    {activeCategoryList.map((cat, idx) => (
+                      <div key={idx} className="p-2.5 rounded-xl border space-y-1" style={{ borderColor: 'var(--glass-border)' }}>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className={`w-4 h-4 rounded text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                              idx < 3 ? 'bg-[#005BFF]/15 text-[#005BFF] dark:text-blue-400' : 'bg-black/5 dark:bg-white/10 text-gray-500'
+                            }`}>{idx + 1}</span>
+                            <span className="font-bold truncate" style={{ color: 'var(--text-primary)' }}>{cat.categoryName}</span>
+                          </div>
+                          <span className="shrink-0 text-[10px] font-bold px-1.5 py-0 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            +{cat.momGrowthPct}%
+                          </span>
+                        </div>
+                        <div className="text-[10px] pl-5 truncate" style={{ color: 'var(--lotmi-blue)' }}>{cat.categoryNameRu}</div>
+                        <div className="flex flex-wrap gap-x-2 text-[10px] pl-5" style={{ color: 'var(--text-tertiary)' }}>
+                          <span>{cat.platform}</span>
+                          <span>₽{cat.medianPriceRub.toLocaleString()}</span>
+                          <span>跨境 {cat.crossBorderSharePct}%</span>
+                          <span className={cat.returnCancelRatePct > 25 ? 'text-[#F91155] font-semibold' : ''}>退货 {cat.returnCancelRatePct}%</span>
+                        </div>
+                        <div className="text-[10px] pl-5 leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          💡 {cat.stockAdvice}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 右侧：专属热搜词榜单 */}
+                <div className="rounded-xl p-3.5 border space-y-2.5" style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
+                  <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                    <span className="flex items-center gap-1.5">
+                      <Search className="w-4 h-4" style={{ color: 'var(--lotmi-magenta)' }} />
+                      {rankScope === 'niche' ? `推荐类目专属热搜${forecastSuffix}榜` : `${linkedRankings.targetMonth}月通用热搜${forecastSuffix}榜`} ({activeKeywordList.length})
+                    </span>
+                    <button
+                      onClick={() => copyText(activeKeywordList.map(k => k.keywordRu).join('\n'))}
+                      className="text-[10px] font-semibold flex items-center gap-1"
+                      style={{ color: 'var(--lotmi-blue)' }}
+                    >
+                      {copiedKey === activeKeywordList.map(k => k.keywordRu).join('\n')
+                        ? <><Check className="w-3 h-3" />已复制全部</>
+                        : <><Copy className="w-3 h-3" />复制全部词</>}
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+                    {activeKeywordList.map((kw, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => copyText(kw.keywordRu)}
+                        className="w-full text-left p-2.5 rounded-xl border transition-colors hover:border-[#F91155]/35 hover:bg-black/[0.02] dark:hover:bg-white/[0.04]"
+                        style={{ borderColor: 'var(--glass-border)' }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className={`w-4 h-4 rounded text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                              idx < 3 ? 'bg-[#F91155]/15 text-[#F91155]' : 'bg-black/5 dark:bg-white/10 text-gray-500'
+                            }`}>{idx + 1}</span>
+                            <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{kw.keywordRu}</span>
+                          </div>
+                          <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold" style={{ color: 'var(--lotmi-magenta)' }}>
+                            {copiedKey === kw.keywordRu ? <><Check className="w-3 h-3" />已复制</> : <><Copy className="w-3 h-3" />+{kw.trendPct}%</>}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] mt-0.5 gap-2 pl-5" style={{ color: 'var(--text-tertiary)' }}>
+                          <span className="truncate">{kw.keywordCn}</span>
+                          <span className="shrink-0">{(kw.monthlySearchVolume / 1000).toFixed(0)}k/月 · 空间{kw.marketSpaceIndex} · 转化{kw.conversionRatePct}%</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* TAB 2: 视觉符号 & 文化避坑 */}
           {activeTab === 'overview' && (
             <>
               <VisualReferenceCard titleText={visualQueryText} />
@@ -323,20 +446,18 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                 {summary}
               </div>
 
-              {/* 适配商品类别 */}
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold mb-2.5" style={{ color: 'var(--text-primary)' }}>
-                  <Tag className="w-3.5 h-3.5" style={{ color: 'var(--accent-blue)' }} />
+                  <Tag className="w-3.5 h-3.5" style={{ color: 'var(--lotmi-blue)' }} />
                   <span>节点适配品类</span>
                 </div>
-
                 {aiResult ? (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                     {aiResult.bilingualCategories.map((c, idx) => (
                       <div key={idx} className="p-3 rounded-xl border space-y-1.5"
                         style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
                         <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{c.cnName}</div>
-                        <div className="text-[11px] font-medium" style={{ color: 'var(--accent-purple)' }}>{c.ruName}</div>
+                        <div className="text-[11px] font-medium" style={{ color: 'var(--lotmi-blue)' }}>{c.ruName}</div>
                         <div className="text-[10px]" style={{ color: 'var(--text-tertiary)' }}>建议价：{c.priceRangeRub}</div>
                         <div className="text-[10px] leading-snug" style={{ color: 'var(--text-secondary)' }}>履约：{c.fulfillmentTip}</div>
                         <div className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">避坑：{c.riskWarning}</div>
@@ -346,7 +467,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {baseCategories.map((cat, i) => (
-                      <span key={i} className="px-3 py-1.5 rounded-xl text-xs font-medium border"
+                      <span key={i} className="px-3 py-1.5 rounded-xl text-xs font-semibold border"
                         style={{ background: 'var(--tag-bg)', color: 'var(--tag-text)', borderColor: 'var(--tag-border)' }}>
                         {cat}
                       </span>
@@ -355,39 +476,10 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                 )}
               </div>
 
-              {/* 当月关联热卖类目指标参考（程序化自动关联） */}
-              <div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold mb-2.5" style={{ color: 'var(--text-primary)' }}>
-                  <BarChart3 className="w-3.5 h-3.5" style={{ color: 'var(--accent-green)' }} />
-                  <span>{detail.monthName}关联热卖类目指标参考（中俄双语）</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {monthMarket.trends.slice(0, 4).map((t, idx) => (
-                    <div key={idx} className="p-3 rounded-xl border space-y-1"
-                      style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>{t.categoryName}</span>
-                        <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                          +{t.momGrowthPct}%
-                        </span>
-                      </div>
-                      <div className="text-[11px] truncate" style={{ color: 'var(--accent-purple)' }}>{t.categoryNameRu}</div>
-                      <div className="flex flex-wrap gap-x-2 text-[10px]" style={{ color: 'var(--text-tertiary)' }}>
-                        <span>{t.platform}</span>
-                        <span>中位价 ₽{t.medianPriceRub.toLocaleString()}</span>
-                        <span>跨境 {t.crossBorderSharePct}%</span>
-                        <span>退货 {t.returnCancelRatePct}%</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* 文化元素与避坑 */}
               {(culturalElements.length > 0 || aiResult?.culturalDesignRules) && (
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold mb-2.5" style={{ color: 'var(--text-primary)' }}>
-                    <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent-red)' }} />
+                    <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--lotmi-magenta)' }} />
                     <span>文化元素与设计参考</span>
                   </div>
                   {aiResult ? (
@@ -399,7 +491,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                             {r.symbolCn} <span className="font-normal opacity-70">({r.symbolRu})</span>
                           </div>
                           <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{r.visualSpec}</div>
-                          <div className="text-[10px] text-red-500">禁忌：{r.tabooWarning}</div>
+                          <div className="text-[10px] text-[#F91155]">禁忌：{r.tabooWarning}</div>
                         </div>
                       ))}
                     </div>
@@ -407,7 +499,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                     <ul className="space-y-1.5">
                       {culturalElements.map((el, i) => (
                         <li key={i} className="text-xs leading-relaxed flex items-start gap-2" style={{ color: 'var(--text-secondary)' }}>
-                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--accent-red)' }} />
+                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--lotmi-magenta)' }} />
                           <span>{el}</span>
                         </li>
                       ))}
@@ -418,7 +510,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
 
               {((detail.kind === 'holiday' || detail.kind === 'promo') && detail.item.operationTip) && (
                 <div className="p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2"
-                  style={{ background: 'rgba(22,163,74,0.08)', borderColor: 'rgba(22,163,74,0.25)', color: 'var(--text-primary)' }}>
+                  style={{ background: 'rgba(0,168,89,0.08)', borderColor: 'rgba(0,168,89,0.25)', color: 'var(--text-primary)' }}>
                   <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-green)' }} />
                   <span>{detail.item.operationTip}</span>
                 </div>
@@ -426,21 +518,21 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
             </>
           )}
 
+          {/* TAB 3: SEO 词库 & 标题公式 */}
           {activeTab === 'seo' && (
             <>
-              {/* 3套双语标题公式 */}
               <div className="space-y-2.5">
-                <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  Ozon / Wildberries 俄语标题公式参考（含中文逐段对照）
+                <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                  Lotmi / Wildberries 俄语标题公式参考（含中文逐段对照）
                 </div>
                 {titleFormulas.map((tf, idx) => (
                   <div key={idx} className="p-3.5 rounded-xl border space-y-1.5" style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold" style={{ color: 'var(--accent-purple)' }}>{tf.label}</span>
+                      <span className="text-[11px] font-semibold" style={{ color: 'var(--lotmi-blue)' }}>{tf.label}</span>
                       <button
                         onClick={() => copyText(tf.ru)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium"
-                        style={{ color: 'var(--accent-purple)' }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                        style={{ color: 'var(--lotmi-blue)' }}
                       >
                         {copiedKey === tf.ru ? <><Check className="w-3.5 h-3.5" />已复制</> : <><Copy className="w-3.5 h-3.5" />复制俄语标题</>}
                       </button>
@@ -455,17 +547,16 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                 ))}
               </div>
 
-              {/* 12-16个双语关键词列表 */}
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    <Search className="w-3.5 h-3.5" style={{ color: 'var(--accent-purple)' }} />
-                    <span>俄语热搜词与中文翻译对照 ({expandedKeywords.length} 条)</span>
+                  <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                    <Search className="w-3.5 h-3.5" style={{ color: 'var(--lotmi-magenta)' }} />
+                    <span>中俄双语 SEO 关键词库 ({expandedKeywords.length} 条)</span>
                   </div>
                   <button
                     onClick={() => copyText(expandedKeywords.map(k => k.ru).join('\n'))}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-medium border flex items-center gap-1 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-                    style={{ borderColor: 'var(--glass-border)', color: 'var(--accent-purple)' }}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1 transition-colors hover:bg-[#005BFF]/10"
+                    style={{ borderColor: 'var(--tag-border)', color: 'var(--lotmi-blue)' }}
                   >
                     {copiedKey === expandedKeywords.map(k => k.ru).join('\n')
                       ? <><Check className="w-3 h-3" />已复制全部</>
@@ -477,7 +568,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                     <button
                       key={i}
                       onClick={() => copyText(kw.ru)}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-colors hover:border-[#005BFF]/35 hover:bg-black/[0.02] dark:hover:bg-white/[0.04]"
                       style={{ borderColor: 'var(--glass-border)', background: 'var(--glass-bg)' }}
                     >
                       <div className="min-w-0">
@@ -491,7 +582,7 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
                           )}
                         </div>
                       </div>
-                      <span className="shrink-0 text-[11px]" style={{ color: 'var(--accent-purple)' }}>
+                      <span className="shrink-0 text-[11px]" style={{ color: 'var(--lotmi-blue)' }}>
                         {copiedKey === kw.ru ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                       </span>
                     </button>
@@ -501,34 +592,33 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
             </>
           )}
 
+          {/* TAB 4: 备货时间轴 & 执行清单 */}
           {activeTab === 'timeline' && (
             <>
               {detail.kind === 'procurement' && detail.isFuture && detail.item.targetOffsetMonths && (
                 <div className="p-4 rounded-xl border space-y-3"
                   style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
                     <CalendarClock className="w-4 h-4" style={{ color: 'var(--accent-green)' }} />
-                    <span>跨境选品与头程节奏（提前 {detail.item.targetOffsetMonths} 个月 · 持续 1 个月）</span>
+                    <span>Lotmi 跨境选品与 GLS 备货节奏（提前 {detail.item.targetOffsetMonths} 个月 · 持续 1 个月）</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                    <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--accent-green)', background: 'rgba(22,163,74,0.08)' }}>
+                    <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--accent-green)', background: 'rgba(0,168,89,0.08)' }}>
                       <div className="font-bold" style={{ color: 'var(--accent-green)' }}>{detail.month}月全月</div>
                       <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>选品/打样/下单</div>
                     </div>
-                    <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--glass-border)' }}>
-                      <div className="font-bold" style={{ color: 'var(--text-primary)' }}>{nextMonth}月</div>
-                      <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>头程发运/入FBO</div>
+                    <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--lotmi-blue)', background: 'rgba(0,91,255,0.06)' }}>
+                      <div className="font-bold" style={{ color: 'var(--lotmi-blue)' }}>{nextMonth}月</div>
+                      <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>GLS直发测款/大货入仓</div>
                     </div>
-                    <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--accent-red)', background: 'rgba(220,38,38,0.08)' }}>
-                      <div className="font-bold" style={{ color: 'var(--accent-red)' }}>
-                        {((detail.month + detail.item.targetOffsetMonths - 1) % 12) + 1}月
-                      </div>
+                    <div className="p-2.5 rounded-xl border" style={{ borderColor: 'var(--lotmi-magenta)', background: 'rgba(249,17,85,0.08)' }}>
+                      <div className="font-bold" style={{ color: 'var(--lotmi-magenta)' }}>{linkedRankings.targetMonth}月</div>
                       <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>节点起量爆发</div>
                     </div>
                   </div>
                   {detail.item.logisticsTip && (
                     <div className="flex items-start gap-2 text-xs pt-1" style={{ color: 'var(--text-secondary)' }}>
-                      <Truck className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-blue)' }} />
+                      <Truck className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--lotmi-blue)' }} />
                       <span>{detail.item.logisticsTip}</span>
                     </div>
                   )}
@@ -538,16 +628,16 @@ export default function DetailDrawer({ detail, onClose, onOpenLLMSettings }: Det
               {detail.kind === 'promo' && detail.item.prepWindow && (
                 <div className="p-3.5 rounded-xl border text-xs flex items-start gap-2"
                   style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)', color: 'var(--text-primary)' }}>
-                  <Megaphone className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-red)' }} />
+                  <Megaphone className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--lotmi-magenta)' }} />
                   <div>
-                    <div className="font-semibold mb-0.5">大促备货与提报窗口</div>
+                    <div className="font-bold mb-0.5">大促备货与提报窗口</div>
                     <div style={{ color: 'var(--text-secondary)' }}>{detail.item.prepWindow}</div>
                   </div>
                 </div>
               )}
 
               <div>
-                <div className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-primary)' }}>
+                <div className="text-xs font-bold mb-2.5" style={{ color: 'var(--text-primary)' }}>
                   运营执行清单 Checklist（勾选自动保存在本地）
                 </div>
                 <div className="space-y-2">

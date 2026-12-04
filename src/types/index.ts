@@ -1,12 +1,19 @@
-export type RussiaZoneId =
-  | 'all-russia'
-  | 'central'
-  | 'northwest'
-  | 'ural-siberia'
-  | 'far-east'
-  | 'south';
+export type LotmiCountryId =
+  | 'all-10'
+  | 'ru'
+  | 'kz'
+  | 'by'
+  | 'uz'
+  | 'az'
+  | 'am'
+  | 'ge'
+  | 'kg'
+  | 'mn'
+  | 'tm';
 
 export type PlatformTier = 'primary' | 'supplementary';
+
+export type DataSourceTag = 'Seerfar' | 'Yandex Wordstat' | 'Google Trends' | 'Lotmi GLS';
 
 export interface PlatformMeta {
   id: string;
@@ -21,6 +28,9 @@ export interface KeywordRef {
   ru: string;
   cn: string;
   intent?: '热搜' | '长尾' | '送礼' | '刚需';
+  source?: DataSourceTag;
+  monthlySearchVolume?: number;
+  trendPct?: number;
 }
 
 export interface Holiday {
@@ -89,7 +99,7 @@ export interface MonthlyData {
   precipitation: string;
   wind: string;
   daylight: string;
-  /** 气候与跨境物流窗口提示 */
+  /** 气候与跨境直发物流窗口提示 */
   logisticsWindow: string;
   holidays: Holiday[];
   activities: Activity[];
@@ -99,16 +109,21 @@ export interface MonthlyData {
   subRegions?: SubRegionClimate[];
 }
 
-export interface RussiaZoneInfo {
-  id: RussiaZoneId;
+export interface LotmiCountryInfo {
+  id: LotmiCountryId;
   name: string;
   shortName: string;
   flag: string;
+  regionGroup: '欧亚十国' | '独联体核心' | '中亚市场' | '高加索市场' | '东亚邻国';
   description: string;
   logisticsLeadDays: string;
+  portRoute: string;
   currency: string;
   currencyCode: string;
   currencySymbol: string;
+  dataSources: DataSourceTag[];
+  localPlatforms: string[];
+  climateOffsetNote: string;
 }
 
 export type DetailDrawerItem =
