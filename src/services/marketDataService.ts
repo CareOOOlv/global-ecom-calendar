@@ -1,6 +1,6 @@
 import type { LotmiCountryId } from '@/types';
 import type { MarketIntelligencePayload, LogisticsAlert } from '@/types/marketData';
-import { getSeasonalTrendsAndKeywords } from '@/data/seasonalMarketData';
+import { getCountryDifferentiatedMarketData } from '@/data/countryMarketProfiles';
 import { LOTMI_COUNTRIES } from '@/data/lotmiCountriesData';
 
 const MARKET_API_BASE = import.meta.env.VITE_MARKET_API_BASE as string | undefined;
@@ -69,8 +69,7 @@ export async function fetchMarketIntelligence(
     }
   }
 
-  const seasonal = getSeasonalTrendsAndKeywords(month);
-  const primarySrc = country.dataSources[0] || 'Google Trends';
+  const countryMarket = getCountryDifferentiatedMarketData(countryId, month);
 
   return {
     sourceMode: 'mock',
@@ -79,8 +78,8 @@ export async function fetchMarketIntelligence(
     updatedAt: new Date().toISOString(),
     countryId,
     month,
-    categoryTrends: seasonal.trends.map((t) => ({ ...t, source: primarySrc })),
-    risingKeywords: seasonal.keywords.map((k) => ({ ...k, source: primarySrc })),
+    categoryTrends: countryMarket.trends,
+    risingKeywords: countryMarket.keywords,
     logisticsAlerts: buildCountryLogisticsAlerts(countryId, month),
   };
 }

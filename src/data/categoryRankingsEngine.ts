@@ -1,6 +1,6 @@
 import type { DataSourceTag, DetailDrawerItem, LotmiCountryId } from '@/types';
 import type { CategoryTrendMetric, KeywordInsight } from '@/types/marketData';
-import { getSeasonalTrendsAndKeywords } from '@/data/seasonalMarketData';
+import { getCountryDifferentiatedMarketData } from '@/data/countryMarketProfiles';
 import { LOTMI_COUNTRIES } from '@/data/lotmiCountriesData';
 
 export interface LinkedRecommendationRankings {
@@ -236,7 +236,7 @@ export function getLinkedRecommendationRankings(
     NICHE_CLUSTERS.find((c) => c.match.test(combinedQuery)) ||
     NICHE_CLUSTERS[targetMonth % NICHE_CLUSTERS.length];
 
-  const general = getSeasonalTrendsAndKeywords(targetMonth);
+  const general = getCountryDifferentiatedMarketData(countryId, targetMonth);
 
   const recommendedCategories: CategoryTrendMetric[] = matchedCluster.categories.map((c) => ({
     ...c,

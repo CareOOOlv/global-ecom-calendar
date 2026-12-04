@@ -1,6 +1,7 @@
 import type { Holiday, LotmiCountryId, LotmiCountryInfo, MonthlyData, PlatformMeta } from '@/types';
 import { RUSSIA_MONTHS_1_TO_6 } from './russiaMonths1to6';
 import { RUSSIA_MONTHS_7_TO_12 } from './russiaMonths7to12';
+import { applyCountryClimate } from './countryClimateProfiles';
 
 /**
  * Lotmi 生态主次平台分层（Ozon 国际跨境业务已更名为 Lotmi，覆盖欧亚十国直发）
@@ -366,22 +367,28 @@ export function getLotmiCountryMonthData(countryId: LotmiCountryId, month: numbe
 
   const mergedHolidays = [...specialHolidays, ...base.holidays];
 
-  if (countryId === 'all-10' || countryId === 'ru') {
+  const climateAdjusted = applyCountryClimate(countryId, month, base);
+
+  if (countryId === 'ru') {
     return {
-      ...base,
+      ...climateAdjusted,
       holidays: mergedHolidays,
       promos: updatedPromos,
-      logisticsWindow:
-        countryId === 'all-10'
-          ? `【Lotmi 十国直发】${country.logisticsLeadDays}。${base.logisticsWindow}`
-          : base.logisticsWindow,
+    };
+  }
+
+  if (countryId === 'all-10') {
+    return {
+      ...climateAdjusted,
+      holidays: mergedHolidays,
+      promos: updatedPromos,
+      logisticsWindow: `【Lotmi 十国直发】${country.logisticsLeadDays}（${country.portRoute}）。`,
     };
   }
 
   return {
-    ...base,
-    climate: `${country.name} · ${country.climateOffsetNote}`,
-    logisticsWindow: `【${country.name} GLS 直发】${country.logisticsLeadDays}（${country.portRoute}）。${base.logisticsWindow}`,
+    ...climateAdjusted,
+    logisticsWindow: `【${country.name} GLS 直发】${country.logisticsLeadDays}（${country.portRoute}）。支持国内主要城区上门揽收直发，大件重货建议提前 2 个月走陆运/铁运入区域仓。`,
     holidays: mergedHolidays,
     promos: updatedPromos,
   };
